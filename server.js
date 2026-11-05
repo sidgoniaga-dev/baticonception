@@ -641,12 +641,76 @@ app.get('/api/reviews/debug', async (req, res) => {
   }
 });
 
+// ─── Google Business Profile (avis complets, accès accordé par le gérant de la fiche) ──
+// Actif seulement si les 5 variables GBP_* sont renseignées sur Render. Sinon, on
+// garde le chemin Places API ci-dessous (note + nombre d'avis, sans les textes).
+const GBP = {
+  clientId: process.env.GBP_CLIENT_ID,
+  clientSecret: process.env.GBP_CLIENT_SECRET,
+  refreshToken: process.env.GBP_REFRESH_TOKEN,
+  accountId: process.env.GBP_ACCOUNT_ID,
+  locationId: process.env.GBP_LOCATION_ID,
+};
+const GBP_ENABLED = Object.values(GBP).every(Boolean);
+const STARS = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 };
+
+// Google ajoute sa traduction au commentaire : on garde le texte d'origine.
+function originalComment(comment = '') {
+  const orig = comment.split('(Original)');
+  if (orig.length > 1) return orig[1].trim();
+  return comment.split('(Translated by Google)')[0].trim();
+}
+
+async function fetchGbpReviews() {
+  const token = await fetchJsonPost(
+    'oauth2.googleapis.com',
+    '/token',
+    { 'Content-Type': 'application/x-www-form-urlencoded' },
+    new URLSearchParams({
+      client_id: GBP.clientId,
+      client_secret: GBP.clientSecret,
+      refresh_token: GBP.refreshToken,
+      grant_type: 'refresh_token',
+    }).toString()
+  );
+  if (!token.access_token) throw new Error(`OAuth : ${token.error_description || token.error || 'pas de jeton'}`);
+
+  const raw = await fetchJson(
+    `https://mybusiness.googleapis.com/v4/accounts/${GBP.accountId}/locations/${GBP.locationId}/reviews?pageSize=50&orderBy=updateTime%20desc`,
+    { Authorization: `Bearer ${token.access_token}` }
+  );
+  if (raw.error) throw new Error(`Business Profile : ${raw.error.message}`);
+
+  // Même format que Places API, celui que lit le front (GoogleReviews)
+  return {
+    rating: raw.averageRating,
+    userRatingCount: raw.totalReviewCount,
+    reviews: (raw.reviews || [])
+      .map((r) => ({
+        rating: STARS[r.starRating] || 0,
+        text: { text: originalComment(r.comment) },
+        authorAttribution: { displayName: r.reviewer?.displayName, photoUri: r.reviewer?.profilePhotoUrl },
+        publishTime: r.createTime,
+      }))
+      .filter((r) => r.text.text),
+  };
+}
+
 app.get('/api/reviews', async (req, res) => {
   const now = Date.now();
   // Paramètre ?force=1 pour vider le cache et forcer un appel frais
   const force = req.query.force === '1';
   if (!force && reviewsCache.data && now - reviewsCache.ts < 6 * 3600 * 1000) {
     return res.json(reviewsCache.data);
+  }
+  if (GBP_ENABLED) {
+    try {
+      const data = await fetchGbpReviews();
+      reviewsCache = { data, ts: now };
+      return res.json(data);
+    } catch (e) {
+      console.error('Avis Business Profile indisponibles, repli sur Places API :', e.message);
+    }
   }
   if (!GOOGLE_API_KEY) {
     return res.status(503).json({ error: 'API key not configured' });
