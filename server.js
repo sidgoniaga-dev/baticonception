@@ -238,6 +238,12 @@ const PAGE_META = {
 </ul>
 <p>Planification du chantier · Coordination des corps de métier · Suivi rigoureux · Livraison clé en main.</p>`,
   },
+  '/confidentialite': {
+    title: 'Confidentialité et cookies — BatiConception',
+    description: 'Comment BatiConception utilise vos données : demande de devis, cookies Google Ads soumis à votre accord, services utilisés et vos droits.',
+    h1: 'Confidentialité et cookies',
+    body: `<p>Bati Conception SRL, Vogelenzangstraat 64, 3070 Kortenberg, BE 1030.623.416, est responsable des données que vous lui laissez sur ce site.</p>`,
+  },
 };
 
 // ─── Build HTML with injected SEO metadata ───────────────────────────────────

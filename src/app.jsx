@@ -758,7 +758,7 @@ const BigHero = ({ eyebrow, title, intro, labels }) => {
 
         {/* Giant headline with bottom-fade mask */}
         <h1
-          className="font-['Manrope'] font-extrabold text-center leading-[0.85] tracking-[-0.045em] px-2 pb-8 md:pb-16 select-none"
+          className="font-['Manrope'] font-extrabold text-center leading-[0.85] tracking-[-0.045em] px-2 pt-[0.12em] -mt-[0.12em] pb-8 md:pb-16 select-none"
           style={{
             fontSize: "clamp(2.5rem, 11vw, 13rem)",
             backgroundImage:
@@ -824,6 +824,57 @@ const FinalCta = ({ go }) => (
     </div>
   </section>
 );
+
+// ─────────────────────────────────────────────────────────────
+// Consentement cookies (logique dans index.html, window.bcConsent)
+// ─────────────────────────────────────────────────────────────
+const openCookieChoice = () => window.dispatchEvent(new Event("bc-cookies"));
+
+const CookieBanner = ({ go }) => {
+  const [open, setOpen] = useState(() => !!window.bcConsent && !window.bcConsent.get());
+  const ref = React.useRef(null);
+
+  useEffect(() => {
+    const show = () => {
+      setOpen(true);
+      requestAnimationFrame(() => ref.current && ref.current.focus());
+    };
+    window.addEventListener("bc-cookies", show);
+    return () => window.removeEventListener("bc-cookies", show);
+  }, []);
+
+  if (!open) return null;
+  const choose = (choice) => { setOpen(false); window.bcConsent.set(choice); };
+  const btn = "flex-1 px-6 py-3.5 rounded-full text-sm tracking-wide bg-[#AED8E6] text-[#0A0A0A] hover:bg-[#F7F4ED] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F7F4ED]";
+
+  return (
+    <section
+      ref={ref}
+      tabIndex={-1}
+      aria-labelledby="cookies-titre"
+      className="fixed z-[60] bottom-3 inset-x-3 md:inset-x-auto md:left-6 md:bottom-6 md:w-[420px] bg-[#0A0A0A] text-[#F7F4ED] rounded-2xl p-5 md:p-7 ring-1 ring-[#F7F4ED]/15 shadow-[0_20px_60px_rgba(10,10,10,0.35)] outline-none animate-fadeIn"
+    >
+      <h2 id="cookies-titre" className="font-['Fraunces'] text-xl md:text-2xl leading-tight mb-2 md:mb-3">
+        Des cookies, <em className="italic font-light">si vous voulez bien</em>
+      </h2>
+      <p className="text-sm text-[#F7F4ED]/75 leading-relaxed mb-5">
+        Si vous acceptez, Google Ads dépose des cookies et reçoit une empreinte chiffrée de vos
+        coordonnées quand vous demandez un devis. Nous savons ainsi si nos annonces servent.
+        Si vous refusez, le site fonctionne pareil.{" "}
+        <button
+          onClick={() => go("confidentialite")}
+          className="underline underline-offset-4 text-[#F7F4ED] hover:text-[#AED8E6] transition"
+        >
+          En savoir plus
+        </button>
+      </p>
+      <div className="flex gap-3">
+        <button className={btn} onClick={() => choose("denied")}>Refuser</button>
+        <button className={btn} onClick={() => choose("granted")}>Accepter</button>
+      </div>
+    </section>
+  );
+};
 
 // ─────────────────────────────────────────────────────────────
 // Footer
@@ -908,13 +959,21 @@ const Footer = ({ go }) => (
 
       <div className="pt-8 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-[#F7F4ED]/40">
         <span>© {new Date().getFullYear()} Bati Conception — Tous droits réservés</span>
+        <span className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-[#F7F4ED]/70">
+          <button onClick={() => go("confidentialite")} className="underline underline-offset-4 hover:text-[#AED8E6] transition">
+            Confidentialité
+          </button>
+          <button onClick={openCookieChoice} className="underline underline-offset-4 hover:text-[#AED8E6] transition">
+            Gérer mes cookies
+          </button>
+        </span>
         <span>{TEXTS.global.tva}</span>
       </div>
     </div>
   </footer>
 );
 
-Object.assign(window, { SectionLabel, CtaButton, CheckList, Header, BigHero, FinalCta, Footer });
+Object.assign(window, { SectionLabel, CtaButton, CheckList, Header, BigHero, FinalCta, Footer, CookieBanner });
 
 // ===== motion.jsx =====
 // Reusable scroll/cursor animation primitives.
@@ -3049,6 +3108,16 @@ const ContactPage = ({ go }) => {
                 {submitting ? "Envoi en cours…" : "Envoyer ma demande"}
                 {!submitting && <Send className="w-4 h-4 group-hover:translate-x-1 transition-transform" />}
               </button>
+              <p className="mt-5 text-sm text-[#0A0A0A]/60 max-w-xl leading-relaxed">
+                Ces informations servent à traiter votre demande. Voir{" "}
+                <a
+                  href="/confidentialite"
+                  target="_blank"
+                  className="underline underline-offset-4 hover:text-[#0A0A0A] transition"
+                >
+                  notre politique de confidentialité
+                </a>.
+              </p>
               <p className="mt-4 text-xs text-[#0A0A0A]/50">
                 Nous vous répondrons dans les plus brefs délais.
               </p>
@@ -3061,6 +3130,128 @@ const ContactPage = ({ go }) => {
 };
 
 Object.assign(window, { ContactPage });
+
+// ===== page-confidentialite.jsx =====
+const PolicyBlock = ({ n, title, children }) => (
+  <section className="grid md:grid-cols-12 gap-4 md:gap-10 py-10 md:py-14 border-t border-[#0A0A0A]/10">
+    <div className="md:col-span-4 flex items-baseline gap-4">
+      <span className="font-['Fraunces'] italic text-2xl text-[#0A0A0A]/40">{n}</span>
+      <h2 className="font-['Fraunces'] text-2xl md:text-3xl text-[#0A0A0A] leading-tight">{title}</h2>
+    </div>
+    <div className="md:col-span-8 max-w-2xl space-y-4 text-[#0A0A0A]/80 leading-relaxed">{children}</div>
+  </section>
+);
+
+const PrivacyPage = () => {
+  const link = "underline underline-offset-4 text-[#0A0A0A] hover:text-[#0A0A0A]/60 transition";
+  const mail = <a className={link} href={`mailto:${TEXTS.global.email}`}>{TEXTS.global.email}</a>;
+  return (
+    <React.Fragment>
+      <BigHero
+        eyebrow="Vos données"
+        title="Confidentialité"
+        intro="Ce que nous faisons des informations que vous nous laissez, et comment garder la main dessus."
+        labels={[]}
+      />
+      <div className="max-w-[1400px] mx-auto px-6 md:px-10 pt-6 pb-16 md:pb-24">
+        <PolicyBlock n="01" title="Qui est responsable">
+          <p>
+            Bati Conception SRL<br />
+            Vogelenzangstraat 64, 3070 Kortenberg, Belgique<br />
+            Numéro d'entreprise : BE 1030.623.416
+          </p>
+          <p>Pour toute question sur vos données, écrivez-nous à {mail}.</p>
+        </PolicyBlock>
+
+        <PolicyBlock n="02" title="Votre demande de devis">
+          <p>
+            Le formulaire nous transmet votre nom, votre téléphone, votre email, votre adresse et la
+            description de votre projet. Nous en avons besoin pour vous recontacter, évaluer les
+            travaux et préparer votre devis. C'est une démarche que vous nous demandez avant un
+            éventuel contrat (article 6.1.b du RGPD).
+          </p>
+          <p>
+            Nous ne vendons pas ces informations. Nous les gardons le temps de traiter votre demande
+            et de suivre le devis. Si vous devenez client, nous conservons les documents du chantier
+            pendant la durée imposée par la loi, par exemple pour la comptabilité et la
+            responsabilité décennale.
+          </p>
+        </PolicyBlock>
+
+        <PolicyBlock n="03" title="Les services que nous utilisons">
+          <p>
+            <strong className="text-[#0A0A0A]">Formspree</strong>, société américaine, reçoit le
+            formulaire et nous l'envoie par email. Vos informations passent donc par les États-Unis.
+            Si vous préférez l'éviter, appelez-nous au{" "}
+            <a className={`${link} whitespace-nowrap`} href={telHref()}>{TEXTS.global.phone}</a>.
+          </p>
+          <p>
+            <strong className="text-[#0A0A0A]">Hostinger</strong> héberge le site et traite votre
+            adresse IP pour vous envoyer les pages et protéger le site.
+          </p>
+          <p>
+            <strong className="text-[#0A0A0A]">Google Fonts</strong> fournit les polices du site.
+            Votre navigateur les télécharge chez Google, qui reçoit votre adresse IP. Ce service ne
+            dépose pas de cookie.
+          </p>
+          <p>
+            <strong className="text-[#0A0A0A]">Google Ads</strong> mesure nos annonces, uniquement
+            si vous l'acceptez.
+          </p>
+        </PolicyBlock>
+
+        <PolicyBlock n="04" title="Cookies et Google Ads">
+          <p>
+            Tant que vous n'avez pas accepté, Google Ads n'est pas chargé et aucun cookie
+            publicitaire n'est déposé. Votre accord est la seule base de ce traitement (article
+            6.1.a du RGPD).
+          </p>
+          <p>
+            Si vous acceptez, Google dépose des cookies dont le nom commence par{" "}
+            <code className="text-sm">_gcl_</code>, valables 90 jours. Ils indiquent si une demande
+            de devis vient d'une de nos annonces. Quand vous envoyez une demande, Google reçoit aussi
+            l'empreinte chiffrée de votre email et de votre téléphone, qu'il compare à celles de ses
+            utilisateurs pour relier la demande à l'annonce. Google peut traiter ces données aux
+            États-Unis. Il explique ses pratiques dans{" "}
+            <a className={link} href="https://policies.google.com/privacy?hl=fr" target="_blank" rel="noopener noreferrer">
+              ses règles de confidentialité
+            </a>.
+          </p>
+          <p>
+            Nous retenons votre choix six mois dans votre navigateur, sous le nom{" "}
+            <code className="text-sm">bc_consent</code>. Vous pouvez en changer quand vous voulez.
+          </p>
+          <button
+            onClick={openCookieChoice}
+            className="inline-flex items-center px-7 py-4 rounded-full text-sm tracking-wide bg-[#0A0A0A] text-[#F7F4ED] hover:bg-[#AED8E6] hover:text-[#0A0A0A] transition-colors"
+          >
+            Gérer mes cookies
+          </button>
+        </PolicyBlock>
+
+        <PolicyBlock n="05" title="Vos droits">
+          <p>
+            Vous pouvez demander à consulter vos données, à les corriger, à les effacer, à en
+            limiter l'usage, à les récupérer ou à vous opposer à leur utilisation. Vous pouvez aussi
+            retirer votre accord pour les cookies, sans effet sur ce qui a été fait avant. Écrivez à{" "}
+            {mail}, nous répondons dans le mois.
+          </p>
+          <p>
+            Si notre réponse ne vous convient pas, vous pouvez introduire une plainte auprès de
+            l'Autorité de protection des données, rue de la Presse 35, 1000 Bruxelles,{" "}
+            <a className={link} href="https://www.autoriteprotectiondonnees.be" target="_blank" rel="noopener noreferrer">
+              autoriteprotectiondonnees.be
+            </a>.
+          </p>
+        </PolicyBlock>
+
+        <p className="pt-8 border-t border-[#0A0A0A]/10 text-sm text-[#0A0A0A]/60">
+          Dernière mise à jour : 12 décembre 2026
+        </p>
+      </div>
+    </React.Fragment>
+  );
+};
 
 // ===== app.jsx =====
 const { useState: useStateA } = React;
@@ -3088,6 +3279,7 @@ function App() {
     realisations: "Réalisations — BatiConception",
     contact: "Contact & Devis — BatiConception",
     merci: "Demande envoyée — BatiConception",
+    confidentialite: "Confidentialité et cookies — BatiConception",
     "salle-de-bain": "Rénovation de salle de bain — BatiConception",
     toiture: "Rénovation de toiture — BatiConception",
     facade: "Rénovation de façade — BatiConception",
@@ -3119,6 +3311,7 @@ function App() {
     if (page === "realisations") return <RealisationsPage go={go} />;
     if (page === "contact") return <ContactPage go={go} />;
     if (page === "merci") return <ThankYouPage go={go} />;
+    if (page === "confidentialite") return <PrivacyPage />;
     if (SERVICE_KEYS.includes(page)) return <ServicePage slug={page} go={go} />;
     return <HomePage go={go} />;
   };
@@ -3133,6 +3326,7 @@ function App() {
         {renderPage()}
       </main>
       <Footer go={go} />
+      <CookieBanner go={go} />
     </div>
   );
 }

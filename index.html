@@ -10,13 +10,62 @@
   <script>
     if (/^\/merci\/?$/.test(location.pathname)) history.replaceState(null, '', '/');
   </script>
-  <!-- Google tag (gtag.js) — Google Ads -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=AW-18181959176"></script>
+  <!-- Google Ads, soumis au consentement : gtag.js n'est chargé qu'après « Accepter ».
+       Avant, gtag() ne fait que remplir un tableau dans la page, rien ne part vers Google.
+       Le choix est gardé 6 mois dans localStorage (clé bc_consent). -->
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-    gtag('config', 'AW-18181959176');
+    window.bcConsent = (function () {
+      var KEY = 'bc_consent', MAX_AGE = 182 * 24 * 3600 * 1000, ADS_ID = 'AW-18181959176';
+      var landing = location.search, loaded = false;
+
+      function get() {
+        try {
+          var c = JSON.parse(localStorage.getItem(KEY));
+          if (c && Date.now() - c.date < MAX_AGE) return c.choice;
+        } catch (e) {}
+        return null;
+      }
+      function load() {
+        if (loaded) return;
+        loaded = true;
+        // L'identifiant du clic (gclid…) est dans l'URL d'arrivée et disparaît si le visiteur
+        // change de page avant d'accepter : on le remet pour que la balise puisse le lire.
+        if (/[?&](gclid|gbraid|wbraid)=/.test(landing) && !location.search && location.pathname !== '/merci') {
+          history.replaceState(history.state, '', location.pathname + landing + location.hash);
+        }
+        gtag('consent', 'default', {
+          ad_storage: 'granted', ad_user_data: 'granted',
+          ad_personalization: 'denied', analytics_storage: 'denied'
+        });
+        gtag('js', new Date());
+        gtag('config', ADS_ID);
+        var s = document.createElement('script');
+        s.async = true;
+        s.src = 'https://www.googletagmanager.com/gtag/js?id=' + ADS_ID;
+        document.head.appendChild(s);
+      }
+      function clearCookies() {
+        var host = location.hostname.replace(/^www\./, '');
+        document.cookie.split(';').forEach(function (c) {
+          var name = c.split('=')[0].trim();
+          if (!/^(_gcl_|_gac_|_ga)/.test(name)) return;
+          ['', '; domain=' + host, '; domain=.' + host].forEach(function (d) {
+            document.cookie = name + '=; Max-Age=0; path=/' + d;
+          });
+        });
+      }
+      function set(choice) {
+        try { localStorage.setItem(KEY, JSON.stringify({ choice: choice, date: Date.now() })); } catch (e) {}
+        if (choice === 'granted') return load();
+        clearCookies();
+        // Une balise déjà chargée ne se décharge pas : on repart d'une page propre.
+        if (loaded) location.reload();
+      }
+      if (get() === 'granted') load();
+      return { get: get, set: set };
+    })();
   </script>
 
   <!-- SEO primaire -->
