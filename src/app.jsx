@@ -858,9 +858,8 @@ const CookieBanner = ({ go }) => {
         Des cookies, <em className="italic font-light">si vous voulez bien</em>
       </h2>
       <p className="text-sm text-[#F7F4ED]/75 leading-relaxed mb-5">
-        Si vous acceptez, Google Ads dépose des cookies et reçoit une empreinte chiffrée de vos
-        coordonnées quand vous demandez un devis. Nous savons ainsi si nos annonces servent.
-        Si vous refusez, le site fonctionne pareil.{" "}
+        Pour mesurer nos annonces, Google Ads dépose des cookies et reçoit une empreinte chiffrée
+        de vos coordonnées. Refuser ne change rien au site.{" "}
         <button
           onClick={() => go("confidentialite")}
           className="underline underline-offset-4 text-[#F7F4ED] hover:text-[#AED8E6] transition"
