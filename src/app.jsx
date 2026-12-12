@@ -2703,6 +2703,15 @@ const ThankYouPage = ({ go }) => (
   </section>
 );
 
+// Numéro au format international attendu par Google (+32470000000), ou undefined.
+const toE164 = (raw) => {
+  let n = raw.replace(/\(0\)/g, "").replace(/[^\d+]/g, "");
+  if (n.startsWith("00")) n = "+" + n.slice(2);
+  else if (n.startsWith("0")) n = "+32" + n.slice(1);
+  else if (n.startsWith("32")) n = "+" + n;
+  return /^\+\d{8,15}$/.test(n) ? n : undefined;
+};
+
 const ContactPage = ({ go }) => {
   const formLoadTime = React.useRef(Date.now());
 
@@ -2722,6 +2731,8 @@ const ContactPage = ({ go }) => {
   });
   const [submitting, setSubmitting] = useStateC(false);
   const [error, setError] = useStateC(null);
+  // Remerciement affiché aux robots sans passer par /merci, qui compterait une conversion.
+  const [fakeSent, setFakeSent] = useStateC(false);
 
   const update = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const updateRadio = (k, v) => setForm({ ...form, [k]: v });
@@ -2729,9 +2740,9 @@ const ContactPage = ({ go }) => {
   const submit = async (e) => {
     e.preventDefault();
     // Honeypot — bots remplissent ce champ, humains non
-    if (form._trap) { go("merci"); return; }
+    if (form._trap) { setFakeSent(true); return; }
     // Délai minimum — un humain met plus de 4s à remplir le formulaire
-    if (Date.now() - formLoadTime.current < 4000) { go("merci"); return; }
+    if (Date.now() - formLoadTime.current < 4000) { setFakeSent(true); return; }
     if (!form.delai) { setError("Veuillez choisir un délai pour votre projet."); return; }
     if (!form.surface) { setError("Veuillez choisir une surface concernée."); return; }
     if (!form.contactType) { setError("Veuillez choisir un mode de contact."); return; }
@@ -2755,10 +2766,13 @@ const ContactPage = ({ go }) => {
         }),
       });
       if (res.ok) {
-        // Google Ads — conversion une seule fois par session
-        if (typeof window.gtag_report_conversion === 'function' && !sessionStorage.getItem('_bc_conv')) {
-          sessionStorage.setItem('_bc_conv', '1');
-          window.gtag_report_conversion();
+        // Google Ads : la conversion part au passage sur /merci. On donne avant les coordonnées
+        // du client (hachées par la balise), sinon elle prend l'email du pied de page.
+        if (typeof window.gtag === "function") {
+          window.gtag("set", "user_data", {
+            email: form.email.trim().toLowerCase(),
+            phone_number: toE164(form.telephone),
+          });
         }
         go("merci");
       } else {
@@ -2770,6 +2784,8 @@ const ContactPage = ({ go }) => {
       setSubmitting(false);
     }
   };
+
+  if (fakeSent) return <ThankYouPage go={go} />;
 
   return (
     <React.Fragment>
