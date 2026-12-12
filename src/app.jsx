@@ -376,6 +376,17 @@ const TEXTS = {
 
 const telHref = () => "tel:" + TEXTS.global.phone.replace(/\s/g, "");
 
+// Google Ads : clics sur les numéros du site. Vide = rien n'est envoyé.
+// À remplir avec "AW-18181959176/<libellé>" une fois l'action de conversion créée dans le compte.
+const ADS_CALL_CLICK = "";
+
+const trackCallClick = (e) => {
+  if (!ADS_CALL_CLICK || !e.target.closest || !e.target.closest('a[href^="tel:"]')) return;
+  if (!window.bcConsent || window.bcConsent.get() !== "granted") return;
+  // user_data vide : sans lui, la balise joint l'email du pied de page comme si c'était le client.
+  window.gtag("event", "conversion", { send_to: ADS_CALL_CLICK, user_data: {} });
+};
+
 function deepMerge(target, src) {
   for (const k in src) {
     if (
@@ -1791,6 +1802,7 @@ const ServicePage = ({ slug, go }) => {
   const s = SERVICES[slug];
   const Ic = s.icon;
   const idx = SERVICE_KEYS.indexOf(slug);
+  const shortForm = slug === "renovation-complete";
 
   return (
     <React.Fragment>
@@ -1799,17 +1811,17 @@ const ServicePage = ({ slug, go }) => {
           <div className="absolute -right-40 top-1/4 w-[500px] h-[500px] rounded-full bg-[#AED8E6]/40 blur-3xl" />
         </div>
 
-        <div className="relative max-w-[1400px] mx-auto px-6 md:px-10 pt-10 pb-20 md:pt-16 md:pb-28">
+        <div className={`relative max-w-[1400px] mx-auto px-6 md:px-10 ${shortForm ? "pt-6 pb-14" : "pt-10 pb-20"} md:pt-16 md:pb-28`}>
           <button
             onClick={() => go("home")}
-            className="text-xs uppercase tracking-[0.25em] text-[#0A0A0A]/50 hover:text-[#0A0A0A] mb-10 inline-flex items-center gap-2"
+            className={`text-xs uppercase tracking-[0.25em] text-[#0A0A0A]/50 hover:text-[#0A0A0A] ${shortForm ? "mb-6 md:mb-10" : "mb-10"} inline-flex items-center gap-2`}
           >
             ← Tous les services
           </button>
 
-          <div className="grid lg:grid-cols-12 gap-10 items-end">
-            <div className="lg:col-span-8">
-              <div className="flex items-center gap-4 mb-6">
+          <div className={`grid lg:grid-cols-12 ${shortForm ? "gap-8 lg:gap-10 items-center" : "gap-10 items-end"}`}>
+            <div className={shortForm ? "lg:col-span-7" : "lg:col-span-8"}>
+              <div className={`${shortForm ? "hidden md:flex" : "flex"} items-center gap-4 mb-6`}>
                 <div className="w-14 h-14 rounded-full bg-[#AED8E6] flex items-center justify-center">
                   <Ic className="w-7 h-7 text-[#0A0A0A]" strokeWidth={1.5} />
                 </div>
@@ -1817,16 +1829,25 @@ const ServicePage = ({ slug, go }) => {
                   0{idx + 1} / 06
                 </span>
               </div>
-              <h1 className="font-['Fraunces'] text-5xl md:text-7xl lg:text-8xl leading-[0.95] tracking-[-0.02em] text-[#0A0A0A]">
+              <h1 className={`font-['Fraunces'] ${shortForm ? "text-[2.5rem] md:text-7xl" : "text-5xl md:text-7xl lg:text-8xl"} leading-[0.95] tracking-[-0.02em] text-[#0A0A0A]`}>
                 {s.title.split(" ").slice(0, -1).join(" ")}{" "}
                 <em className="italic font-light">{s.title.split(" ").slice(-1)}</em>.
               </h1>
+              {shortForm && (
+                <p className="mt-4 md:mt-8 text-lg md:text-xl text-[#0A0A0A]/70 leading-relaxed">{s.tagline}</p>
+              )}
             </div>
-            <div className="lg:col-span-4">
-              <p className="text-lg md:text-xl text-[#0A0A0A]/70 leading-relaxed">
-                {s.tagline}
-              </p>
-            </div>
+            {shortForm ? (
+              <div className="lg:col-span-5">
+                <ShortQuoteForm defaultType={s.label} go={go} />
+              </div>
+            ) : (
+              <div className="lg:col-span-4">
+                <p className="text-lg md:text-xl text-[#0A0A0A]/70 leading-relaxed">
+                  {s.tagline}
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </section>
@@ -2770,6 +2791,25 @@ const toE164 = (raw) => {
   return /^\+\d{8,15}$/.test(n) ? n : undefined;
 };
 
+// Envoi commun aux deux formulaires. Renvoie true si Formspree a accepté la demande.
+const sendDevis = async (fields, { email, telephone }) => {
+  const res = await fetch("https://formspree.io/f/xnjrzvbe", {
+    method: "POST",
+    headers: { "Accept": "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify(fields),
+  });
+  if (!res.ok) return false;
+  // Google Ads : la conversion part au passage sur /merci. On donne avant les coordonnées
+  // du client (hachées par la balise), sinon elle prend l'email du pied de page.
+  if (typeof window.gtag === "function") {
+    window.gtag("set", "user_data", {
+      email: email.trim().toLowerCase() || undefined,
+      phone_number: toE164(telephone),
+    });
+  }
+  return true;
+};
+
 const ContactPage = ({ go }) => {
   const formLoadTime = React.useRef(Date.now());
 
@@ -2807,31 +2847,19 @@ const ContactPage = ({ go }) => {
     setSubmitting(true);
     setError(null);
     try {
-      const res = await fetch("https://formspree.io/f/xnjrzvbe", {
-        method: "POST",
-        headers: { "Accept": "application/json", "Content-Type": "application/json" },
-        body: JSON.stringify({
-          _gotcha: form._trap,
-          Nom: form.nom,
-          Téléphone: form.telephone,
-          Email: form.email,
-          Adresse: `${form.rue}, ${form.codePostal} ${form.ville}`,
-          "Type de projet": form.typeProjet,
-          Délai: form.delai,
-          Surface: form.surface,
-          Description: form.description,
-          "Mode de contact préféré": form.contactType,
-        }),
-      });
-      if (res.ok) {
-        // Google Ads : la conversion part au passage sur /merci. On donne avant les coordonnées
-        // du client (hachées par la balise), sinon elle prend l'email du pied de page.
-        if (typeof window.gtag === "function") {
-          window.gtag("set", "user_data", {
-            email: form.email.trim().toLowerCase(),
-            phone_number: toE164(form.telephone),
-          });
-        }
+      const ok = await sendDevis({
+        _gotcha: form._trap,
+        Nom: form.nom,
+        Téléphone: form.telephone,
+        Email: form.email,
+        Adresse: `${form.rue}, ${form.codePostal} ${form.ville}`,
+        "Type de projet": form.typeProjet,
+        Délai: form.delai,
+        Surface: form.surface,
+        Description: form.description,
+        "Mode de contact préféré": form.contactType,
+      }, form);
+      if (ok) {
         go("merci");
       } else {
         setError("Une erreur est survenue. Veuillez réessayer ou nous contacter par email.");
@@ -3128,6 +3156,118 @@ const ContactPage = ({ go }) => {
   );
 };
 
+// ─────────────────────────────────────────────────────────────
+// Formulaire court (haut de /renovation-complete, page d'arrivée des annonces)
+// ─────────────────────────────────────────────────────────────
+const ShortQuoteForm = ({ defaultType, go }) => {
+  const loadTime = React.useRef(Date.now());
+  const [form, setForm] = useStateC({
+    nom: "", telephone: "", codePostal: "", typeProjet: defaultType, email: "", _trap: "",
+  });
+  const [submitting, setSubmitting] = useStateC(false);
+  const [error, setError] = useStateC(null);
+  // Comme sur /contact : les robots voient un remerciement sans passer par /merci.
+  const [fakeSent, setFakeSent] = useStateC(false);
+  const update = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (form._trap || Date.now() - loadTime.current < 4000) { setFakeSent(true); return; }
+    setSubmitting(true);
+    setError(null);
+    try {
+      const ok = await sendDevis({
+        _gotcha: form._trap,
+        Nom: form.nom,
+        Téléphone: form.telephone,
+        // Absent plutôt que vide : Formspree vérifie le format des champs email.
+        Email: form.email.trim() || undefined,
+        "Code postal": form.codePostal,
+        "Type de projet": form.typeProjet,
+        Origine: "Formulaire court, page Rénovation complète",
+      }, form);
+      if (ok) { go("merci"); return; }
+      setError(`L'envoi n'a pas fonctionné. Réessayez ou appelez-nous au ${TEXTS.global.phone}.`);
+    } catch {
+      setError("Impossible d'envoyer le formulaire. Vérifiez votre connexion internet.");
+    }
+    setSubmitting(false);
+  };
+
+  const input =
+    "w-full bg-transparent border-0 border-b border-[#0A0A0A]/40 rounded-none py-2.5 text-base text-[#0A0A0A] placeholder-[#0A0A0A]/45 focus:border-[#0A0A0A] focus:shadow-[0_1px_0_#0A0A0A] focus:outline-none transition";
+  const label = "block text-sm text-[#0A0A0A]/75";
+
+  return (
+    <div className="relative bg-[#AED8E6] rounded-2xl p-6 md:p-8">
+      <h2 className="font-['Fraunces'] text-3xl md:text-4xl leading-tight text-[#0A0A0A]">
+        {fakeSent ? "Demande " : "Votre devis "}
+        <em className="italic font-light">{fakeSent ? "envoyée" : "gratuit"}</em>.
+      </h2>
+      {fakeSent ? (
+        <p className="mt-2 text-[#0A0A0A]/75">Nous vous répondrons dans les plus brefs délais.</p>
+      ) : (
+        <React.Fragment>
+          <p className="mt-2 mb-5 text-[#0A0A0A]/75">
+            Laissez vos coordonnées, nous vous recontactons pour parler du projet.
+          </p>
+          <form onSubmit={submit} className="space-y-4">
+            <div style={{ position: "absolute", left: "-9999px", top: "-9999px" }} aria-hidden="true">
+              <input type="text" name="website" value={form._trap} onChange={update("_trap")} tabIndex={-1} autoComplete="off" />
+            </div>
+            <label className={label}>
+              Nom
+              <input type="text" name="name" required autoComplete="name" value={form.nom} onChange={update("nom")} className={input} />
+            </label>
+            <div className="grid grid-cols-[3fr_2fr] gap-5">
+              <label className={label}>
+                Téléphone
+                <input type="tel" name="tel" required autoComplete="tel" value={form.telephone} onChange={update("telephone")} className={input} />
+              </label>
+              <label className={label}>
+                Code postal
+                <input
+                  type="text" name="postal-code" required autoComplete="postal-code" inputMode="numeric"
+                  pattern="\s*[0-9]{4}\s*" title="4 chiffres, par exemple 1000"
+                  value={form.codePostal} onChange={update("codePostal")} className={input}
+                />
+              </label>
+            </div>
+            <label className={`${label} relative`}>
+              Type de travaux
+              <select name="type-travaux" required value={form.typeProjet} onChange={update("typeProjet")} className={`${input} appearance-none pr-8 cursor-pointer`}>
+                {SERVICE_KEYS.map((k) => (
+                  <option key={k} value={SERVICES[k].label}>{SERVICES[k].label}</option>
+                ))}
+              </select>
+              <ChevronDown className="w-4 h-4 absolute right-0 bottom-3.5 text-[#0A0A0A]/60 pointer-events-none" />
+            </label>
+            <label className={label}>
+              Email (facultatif)
+              <input type="email" name="email" autoComplete="email" value={form.email} onChange={update("email")} className={input} />
+            </label>
+            {error && <p role="alert" className="text-sm font-medium text-[#8F1010]">{error}</p>}
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full inline-flex items-center justify-center gap-3 bg-[#0A0A0A] text-[#F7F4ED] px-6 py-4 rounded-full text-sm tracking-wide hover:bg-[#F7F4ED] hover:text-[#0A0A0A] transition-colors duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A0A0A] disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {submitting ? "Envoi en cours…" : "Demander mon devis"}
+            </button>
+          </form>
+          <p className="mt-4 text-sm text-[#0A0A0A]/75 leading-relaxed">
+            Vous préférez appeler ?{" "}
+            <a href={telHref()} className="font-semibold text-[#0A0A0A] whitespace-nowrap underline underline-offset-4">{TEXTS.global.phone}</a>
+            <br />
+            Vos données servent à traiter votre demande.{" "}
+            <a href="/confidentialite" target="_blank" className="underline underline-offset-4 hover:text-[#0A0A0A] transition">Politique de confidentialité</a>
+          </p>
+        </React.Fragment>
+      )}
+    </div>
+  );
+};
+
 Object.assign(window, { ContactPage });
 
 // ===== page-confidentialite.jsx =====
@@ -3164,8 +3304,8 @@ const PrivacyPage = () => {
 
         <PolicyBlock n="02" title="Votre demande de devis">
           <p>
-            Le formulaire nous transmet votre nom, votre téléphone, votre email, votre adresse et la
-            description de votre projet. Nous en avons besoin pour vous recontacter, évaluer les
+            Nos formulaires nous transmettent ce que vous y écrivez : nom, téléphone, email, adresse
+            ou code postal, type de travaux et description du projet. Nous en avons besoin pour vous recontacter, évaluer les
             travaux et préparer votre devis. C'est une démarche que vous nous demandez avant un
             éventuel contrat (article 6.1.b du RGPD).
           </p>
@@ -3296,6 +3436,11 @@ function App() {
       canonical.setAttribute("href", "https://baticonception.be" + path);
     }
   }, [page]);
+
+  React.useEffect(() => {
+    document.addEventListener("click", trackCallClick);
+    return () => document.removeEventListener("click", trackCallClick);
+  }, []);
 
   const go = (p) => {
     const path = p === "home" ? "/" : "/" + p;
