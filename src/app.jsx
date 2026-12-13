@@ -376,9 +376,8 @@ const TEXTS = {
 
 const telHref = () => "tel:" + TEXTS.global.phone.replace(/\s/g, "");
 
-// Google Ads : clics sur les numéros du site. Vide = rien n'est envoyé.
-// À remplir avec "AW-18181959176/<libellé>" une fois l'action de conversion créée dans le compte.
-const ADS_CALL_CLICK = "";
+// Google Ads : action secondaire « Clic sur le téléphone » (n° 7942187451). Vide = rien n'est envoyé.
+const ADS_CALL_CLICK = "AW-18181959176/JSWICLvTkMsdEIjc6t1D";
 
 const trackCallClick = (e) => {
   if (!ADS_CALL_CLICK || !e.target.closest || !e.target.closest('a[href^="tel:"]')) return;
@@ -3348,7 +3347,8 @@ const PrivacyPage = () => {
           <p>
             Si vous acceptez, Google dépose des cookies dont le nom commence par{" "}
             <code className="text-sm">_gcl_</code>, valables 90 jours. Ils indiquent si une demande
-            de devis vient d'une de nos annonces. Quand vous envoyez une demande, Google reçoit aussi
+            de devis, ou un clic sur notre numéro de téléphone, vient d'une de nos annonces. Quand
+            vous envoyez une demande, Google reçoit aussi
             l'empreinte chiffrée de votre email et de votre téléphone, qu'il compare à celles de ses
             utilisateurs pour relier la demande à l'annonce. Google peut traiter ces données aux
             États-Unis. Il explique ses pratiques dans{" "}
